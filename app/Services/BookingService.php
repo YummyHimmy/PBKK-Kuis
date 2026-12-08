@@ -1,0 +1,140 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\BookingModel;
+use App\Models\BookingItemModel;
+use App\Models\TicketCategoryModel;
+use App\Models\ActivityLogModel;
+
+class BookingService
+{
+    private BookingModel $bookings;
+    private BookingItemModel $items;
+    private TicketCategoryModel $tickets;
+
+    public function __construct()
+    {
+        $this->bookings = new BookingModel();
+        $this->items    = new BookingItemModel();
+        $this->tickets  = new TicketCategoryModel();
+    }
+
+    /**
+     * Create a booking and reserve stock atomically.
+     *
+     * @param array $data user_id, event_id, ticket_category_id, quantity, attendee_name, attendee_email
+     * @return array{0: bool, 1: array|string}
+     */
+    public function create(array $data): array
+    {
+        $db = \Config\Database::connect();
+        $db->transBegin();
+
+        try {
+            $ticket = $this->tickets->find((int) $data['ticket_category_id']);
+            if (!$ticket || $ticket['status'] !== 'active') {
+                $db->transRollback();
+                return [false, 'Kategori tiket tidak tersedia.'];
+            }
+
+            $qty = (int) $data['quantity'];
+            if ($qty < 1 || $qty > $ticket['max_per_order']) {
+                $db->transRollback();
+                return [false, 'Jumlah tiket melebihi batas pembelian (maks ' . $ticket['max_per_order'] . ').'];
+            }
+
+            // Lock the row to prevent overselling.
+            $locked = $this->tickets->builder()
+                ->where('id', $ticket['id'])
+                ->setLock(true)
+                ->get()
+                ->getRowArray();
+
+            $available = $locked['quota'] - $locked['reserved_qty'] - $locked['sold_qty'];
+            if ($available < $qty) {
+                $db->transRollback();
+                return [false, 'Stok tiket tidak mencukupi. Tersisa ' . max(0, $available) . ' tiket.'];
+            }
+
+            $subtotal  = $locked['price'] * $qty;
+            $adminFee  = 5000;
+            $total     = $subtotal + $adminFee;
+            $code      = 'BK-' . strtoupper(bin2hex(random_bytes(4)));
+            $expiredAt = date('Y-m-d H:i:s', time() + 15 * 60);
+
+            $this->bookings->insert([
+                'booking_code' => $code,
+                'user_id'      => $data['user_id'],
+                'event_id'     => $data['event_id'],
+                'booking_date' => date('Y-m-d H:i:s'),
+                'subtotal'     => $subtotal,
+                'admin_fee'    => $adminFee,
+                'discount'     => 0,
+                'total_amount' => $total,
+                'status'       => 'pending',
+                'expired_at'   => $expiredAt,
+            ]);
+            $bookingId = $this->bookings->getInsertID();
+
+            $this->items->insert([
+                'booking_id'         => $bookingId,
+                'ticket_category_id' => $locked['id'],
+                'quantity'           => $qty,
+                'unit_price'         => $locked['price'],
+                'subtotal'           => $subtotal,
+                'created_at'         => date('Y-m-d H:i:s'),
+            ]);
+            $itemId = $this->items->getInsertID();
+
+            $this->tickets->update($locked['id'], ['reserved_qty' => $locked['reserved_qty'] + $qty]);
+
+            $db->transCommit();
+
+            (new ActivityLogModel())->insert([
+                'user_id'     => $data['user_id'],
+                'activity'    => 'booking_create',
+                'description' => 'Booking ' . $code,
+                'ip_address'  => service('request')->getIPAddress(),
+                'created_at'  => date('Y-m-d H:i:s'),
+            ]);
+
+            return [true, ['booking_id' => $bookingId, 'booking_item_id' => $itemId, 'booking_code' => $code]];
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'Booking failed: ' . $e->getMessage());
+            return [false, 'Terjadi kesalahan saat membuat booking.'];
+        }
+    }
+
+    public function cancelExpired(): int
+    {
+        $db = \Config\Database::connect();
+        $count = 0;
+        $expired = $this->bookings
+            ->where('status', 'pending')
+            ->where('expired_at <', date('Y-m-d H:i:s'))
+            ->findAll();
+
+        foreach ($expired as $booking) {
+            $db->transBegin();
+            try {
+                $items = $this->items->where('booking_id', $booking['id'])->findAll();
+                foreach ($items as $item) {
+                    $ticket = $this->tickets->find($item['ticket_category_id']);
+                    if ($ticket) {
+                        $this->tickets->update($ticket['id'], [
+                            'reserved_qty' => max(0, $ticket['reserved_qty'] - $item['quantity']),
+                        ]);
+                    }
+                }
+                $this->bookings->update($booking['id'], ['status' => 'expired']);
+                $db->transCommit();
+                $count++;
+            } catch (\Throwable $e) {
+                $db->transRollback();
+            }
+        }
+        return $count;
+    }
+}
