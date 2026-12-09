@@ -11,11 +11,19 @@ use App\Models\CheckInModel;
 class ReportService
 {
     /**
+     * Organizer whose events the report is limited to (null = all events, for admin).
+     */
+    private ?int $organizerId = null;
+
+    /**
      * Build a report dataset by type.
+     * @param int|null $organizerId limit the report to this organizer's events (null = all)
      * @return array{headers: array, rows: array}
      */
-    public function build(string $type): array
+    public function build(string $type, ?int $organizerId = null): array
     {
+        $this->organizerId = $organizerId;
+
         switch ($type) {
             case 'events':
                 return $this->eventsReport();
@@ -36,7 +44,11 @@ class ReportService
 
     private function eventsReport(): array
     {
-        $rows = (new EventModel())->withRelations()->findAll();
+        $builder = (new EventModel())->withRelations();
+        if ($this->organizerId !== null) {
+            $builder->where('events.organizer_id', $this->organizerId);
+        }
+        $rows = $builder->findAll();
         $data = array_map(fn ($e) => [
             $e['event_name'], $e['category_name'], date('d-m-Y', strtotime($e['event_date'])),
             $e['venue'], ucfirst($e['status']),
@@ -46,7 +58,11 @@ class ReportService
 
     private function salesReport(): array
     {
-        $rows = (new BookingModel())->withRelations()->where('bookings.status', 'paid')->findAll();
+        $builder = (new BookingModel())->withRelations()->where('bookings.status', 'paid');
+        if ($this->organizerId !== null) {
+            $builder->where('events.organizer_id', $this->organizerId);
+        }
+        $rows = $builder->findAll();
         $data = array_map(fn ($b) => [
             $b['booking_code'], $b['customer_name'], $b['event_name'],
             date('d-m-Y', strtotime($b['booking_date'])), number_format($b['total_amount'], 0, ',', '.'),
@@ -56,7 +72,12 @@ class ReportService
 
     private function paymentsReport(): array
     {
-        $rows = (new PaymentModel())->withRelations()->findAll();
+        $builder = (new PaymentModel())->withRelations();
+        if ($this->organizerId !== null) {
+            $builder->join('events', 'events.id = bookings.event_id', 'left')
+                ->where('events.organizer_id', $this->organizerId);
+        }
+        $rows = $builder->findAll();
         $data = array_map(fn ($p) => [
             $p['payment_reference'], $p['booking_code'], $p['payment_method'],
             number_format($p['amount'], 0, ',', '.'), ucfirst($p['payment_status']),
@@ -66,7 +87,11 @@ class ReportService
 
     private function revenueReport(): array
     {
-        $rows = (new EventModel())->withRelations()->findAll();
+        $builder = (new EventModel())->withRelations();
+        if ($this->organizerId !== null) {
+            $builder->where('events.organizer_id', $this->organizerId);
+        }
+        $rows = $builder->findAll();
         $bookings = (new BookingModel())->where('status', 'paid')->findAll();
         $data = [];
         foreach ($rows as $e) {
@@ -83,7 +108,11 @@ class ReportService
 
     private function participantsReport(): array
     {
-        $rows = (new ETicketModel())->withRelations()->findAll();
+        $builder = (new ETicketModel())->withRelations();
+        if ($this->organizerId !== null) {
+            $builder->where('events.organizer_id', $this->organizerId);
+        }
+        $rows = $builder->findAll();
         $data = array_map(fn ($t) => [
             $t['ticket_code'], $t['attendee_name'], $t['attendee_email'],
             $t['event_name'], $t['ticket_name'], ucfirst($t['status']),
@@ -93,11 +122,17 @@ class ReportService
 
     private function attendanceReport(): array
     {
-        $rows = (new CheckInModel())
+        $builder = (new CheckInModel())
             ->select('check_ins.*, e_tickets.ticket_code, e_tickets.attendee_name, users.name AS officer_name')
             ->join('e_tickets', 'e_tickets.id = check_ins.e_ticket_id')
-            ->join('users', 'users.id = check_ins.officer_id', 'left')
-            ->findAll();
+            ->join('users', 'users.id = check_ins.officer_id', 'left');
+        if ($this->organizerId !== null) {
+            $builder->join('booking_items', 'booking_items.id = e_tickets.booking_item_id', 'left')
+                ->join('ticket_categories', 'ticket_categories.id = booking_items.ticket_category_id', 'left')
+                ->join('events', 'events.id = ticket_categories.event_id', 'left')
+                ->where('events.organizer_id', $this->organizerId);
+        }
+        $rows = $builder->findAll();
         $data = array_map(fn ($c) => [
             $c['ticket_code'], $c['attendee_name'], $c['officer_name'],
             date('d-m-Y H:i', strtotime($c['checkin_time'])),

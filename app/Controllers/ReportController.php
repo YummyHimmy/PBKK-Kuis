@@ -16,7 +16,7 @@ class ReportController extends BaseController
         if (!in_array($type, self::TYPES, true)) {
             $type = 'sales';
         }
-        $report = (new ReportService())->build($type);
+        $report = (new ReportService())->build($type, $this->organizerScope());
         return view('admin/reports/index', [
             'report' => $report,
             'type'   => $type,
@@ -30,12 +30,20 @@ class ReportController extends BaseController
             throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
         }
         $format = $this->request->getGet('format') ?: 'excel';
-        $report = (new ReportService())->build($type);
+        $report = (new ReportService())->build($type, $this->organizerScope());
 
         if ($format === 'pdf') {
             return $this->exportPdf($type, $report);
         }
         return $this->exportExcel($type, $report);
+    }
+
+    /**
+     * Organizers only see reports for their own events; admin sees all (null).
+     */
+    private function organizerScope(): ?int
+    {
+        return session()->get('role_name') === 'organizer' ? (int) session()->get('user_id') : null;
     }
 
     private function exportExcel(string $type, array $report)

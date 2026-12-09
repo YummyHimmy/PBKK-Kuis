@@ -21,15 +21,27 @@ class ValidationController extends BaseController
             $eventIds = null; // admin/organizer can see all
         }
 
-        $checkIns = (new CheckInModel())
+        $builder = (new CheckInModel())
             ->select('check_ins.*, e_tickets.ticket_code, e_tickets.attendee_name, events.event_name, users.name AS officer_name')
             ->join('e_tickets', 'e_tickets.id = check_ins.e_ticket_id')
             ->join('booking_items', 'booking_items.id = e_tickets.booking_item_id', 'left')
             ->join('ticket_categories', 'ticket_categories.id = booking_items.ticket_category_id', 'left')
             ->join('events', 'events.id = ticket_categories.event_id', 'left')
-            ->join('users', 'users.id = check_ins.officer_id', 'left')
-            ->orderBy('check_ins.checkin_time', 'DESC')
-            ->findAll(50);
+            ->join('users', 'users.id = check_ins.officer_id', 'left');
+
+        // Limit the history to the events this user may access:
+        // officer = assigned events, organizer = own events, admin = all.
+        if ($role === 'officer') {
+            if ($eventIds === []) {
+                $builder->where('1 = 0');
+            } else {
+                $builder->whereIn('events.id', $eventIds);
+            }
+        } elseif ($role === 'organizer') {
+            $builder->where('events.organizer_id', $officerId);
+        }
+
+        $checkIns = $builder->orderBy('check_ins.checkin_time', 'DESC')->findAll(50);
 
         return view('officer/validation', ['checkIns' => $checkIns, 'eventIds' => $eventIds]);
     }
