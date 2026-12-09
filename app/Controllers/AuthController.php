@@ -8,10 +8,10 @@ use App\Models\ActivityLogModel;
 
 class AuthController extends BaseController
 {
-    public function login(): string
+    public function login()
     {
         if (session()->get('user_id')) {
-            return redirect()->to('/customer/dashboard');
+            return redirect()->to($this->homeFor(session()->get('role_name')));
         }
         return view('auth/login');
     }
@@ -39,13 +39,13 @@ class AuthController extends BaseController
         $this->setSession($user);
         $this->logActivity('login', 'User login: ' . $user['email']);
 
-        return redirect()->to('/customer/dashboard');
+        return redirect()->to($this->homeFor($user['role_name']));
     }
 
-    public function register(): string
+    public function register()
     {
         if (session()->get('user_id')) {
-            return redirect()->to('/customer/dashboard');
+            return redirect()->to($this->homeFor(session()->get('role_name')));
         }
         return view('auth/register');
     }
@@ -121,6 +121,18 @@ class AuthController extends BaseController
         $this->logActivity('change_password', 'User changed password');
 
         return redirect()->to('/customer/profile')->with('success', 'Password berhasil diubah.');
+    }
+
+    /**
+     * Landing page for each role after login.
+     */
+    private function homeFor(?string $role): string
+    {
+        return match ($role) {
+            'admin', 'organizer' => '/admin/dashboard',
+            'officer'            => '/officer/validation',
+            default              => '/customer/dashboard',
+        };
     }
 
     private function setSession(array $user): void

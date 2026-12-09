@@ -366,6 +366,9 @@ $isBookings = str_starts_with($uri, 'customer/bookings');
           <?php if (in_array(session()->get('role_name'), ['admin','organizer'])): ?>
             <li class="nav-item"><a class="nav-link" href="/admin/dashboard">Management</a></li>
           <?php endif; ?>
+          <?php if (session()->get('role_name') === 'officer'): ?>
+            <li class="nav-item"><a class="nav-link" href="/officer/validation">Validasi QR</a></li>
+          <?php endif; ?>
         <?php endif; ?>
       </ul>
       <ul class="navbar-nav align-items-lg-center gap-2">
