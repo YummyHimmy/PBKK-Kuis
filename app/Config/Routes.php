@@ -39,6 +39,10 @@ $routes->group('admin', ['filter' => 'role:admin,organizer'], static function ($
     $routes->post('events/(:num)/update', 'EventController::update/$1');
     $routes->post('events/(:num)/delete', 'EventController::delete/$1');
 
+    $routes->get('events/(:num)/officers', 'EventOfficerController::index/$1');
+    $routes->post('events/(:num)/officers', 'EventOfficerController::store/$1');
+    $routes->post('events/(:num)/officers/(:num)/delete', 'EventOfficerController::delete/$1/$2');
+
     $routes->get('ticket-categories/(:num)', 'TicketController::index/$1');
     $routes->post('ticket-categories/(:num)', 'TicketController::store/$1');
     $routes->post('ticket-categories/(:num)/delete/(:num)', 'TicketController::delete/$2');

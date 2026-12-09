@@ -21,6 +21,7 @@
             <td><span class="badge bg-<?= $e['status']==='published'?'success':($e['status']==='archived'?'secondary':'warning') ?>"><?= strtoupper($e['status']) ?></span></td>
             <td class="text-nowrap">
               <a href="/admin/ticket-categories/<?= $e['id'] ?>" class="btn btn-sm btn-outline-success" title="Kategori Tiket"><i class="bi bi-ticket-perforated"></i></a>
+              <a href="/admin/events/<?= $e['id'] ?>/officers" class="btn btn-sm btn-outline-info" title="Petugas"><i class="bi bi-person-badge"></i></a>
               <a href="/admin/events/<?= $e['id'] ?>/edit" class="btn btn-sm btn-outline-primary" title="Edit"><i class="bi bi-pencil"></i></a>
               <form action="/admin/events/<?= $e['id'] ?>/delete" method="post" class="d-inline" onsubmit="return confirm('Arsipkan acara ini?')">
                 <?= csrf_field() ?><button class="btn btn-sm btn-outline-danger" title="Arsipkan"><i class="bi bi-archive"></i></button>
