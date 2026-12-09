@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\BookingModel;
 use App\Models\BookingItemModel;
 use App\Models\TicketCategoryModel;
+use App\Models\EventModel;
 use App\Models\ActivityLogModel;
 
 class BookingService
@@ -37,6 +38,24 @@ class BookingService
             if (!$ticket || $ticket['status'] !== 'active' || (int) $ticket['event_id'] !== (int) $data['event_id']) {
                 $db->transRollback();
                 return [false, 'Kategori tiket tidak tersedia.'];
+            }
+
+            // Only published events can be booked (FR-016).
+            $event = (new EventModel())->find((int) $data['event_id']);
+            if (!$event || $event['status'] !== 'published') {
+                $db->transRollback();
+                return [false, 'Acara ini tidak tersedia untuk dipesan.'];
+            }
+
+            // Tickets can only be bought within their sales period (FR-021).
+            $now = date('Y-m-d H:i:s');
+            if (!empty($ticket['sale_start']) && $now < $ticket['sale_start']) {
+                $db->transRollback();
+                return [false, 'Penjualan tiket ' . $ticket['ticket_name'] . ' belum dimulai (mulai ' . date('d M Y H:i', strtotime($ticket['sale_start'])) . ').'];
+            }
+            if (!empty($ticket['sale_end']) && $now > $ticket['sale_end']) {
+                $db->transRollback();
+                return [false, 'Penjualan tiket ' . $ticket['ticket_name'] . ' sudah berakhir.'];
             }
 
             $qty = (int) $data['quantity'];

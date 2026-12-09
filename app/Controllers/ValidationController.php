@@ -57,7 +57,7 @@ class ValidationController extends BaseController
         $db->transBegin();
         try {
             $sql = (new ETicketModel())->withRelations()
-                ->select('ticket_categories.event_id')
+                ->select('ticket_categories.event_id, events.organizer_id')
                 ->where('e_tickets.qr_token', $token)
                 ->builder()
                 ->getCompiledSelect();
@@ -78,6 +78,12 @@ class ValidationController extends BaseController
                     $db->transRollback();
                     return $this->response->setJSON(['ok' => false, 'message' => 'Anda tidak ditugaskan untuk acara tiket ini.'])->setStatusCode(403);
                 }
+            }
+
+            // Organizers may only check in tickets for their own events.
+            if (session()->get('role_name') === 'organizer' && (int) $ticket['organizer_id'] !== (int) session()->get('user_id')) {
+                $db->transRollback();
+                return $this->response->setJSON(['ok' => false, 'message' => 'Tiket ini bukan untuk acara Anda.'])->setStatusCode(403);
             }
             if ($ticket['status'] === 'used') {
                 $db->transRollback();

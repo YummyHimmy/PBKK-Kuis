@@ -67,6 +67,13 @@ class PaymentService
             'processed_at'     => date('Y-m-d H:i:s'),
         ]);
 
+        // Midtrans refused the request (e.g. a Server Key without the needed permission).
+        if (!isset($status['transaction_status'])) {
+            $reason = $status['error'] ?? $status['status_message'] ?? 'respons tidak dikenal';
+            log_message('error', 'Midtrans status check rejected for ' . $payment['payment_reference'] . ': ' . json_encode($status));
+            return [false, 'Status pembayaran belum bisa diperiksa: Midtrans menolak permintaan (' . $reason . ').'];
+        }
+
         // The reference and the amount must match our own records.
         if (($status['order_id'] ?? '') !== $payment['payment_reference']) {
             return [false, 'Referensi transaksi tidak cocok.'];
