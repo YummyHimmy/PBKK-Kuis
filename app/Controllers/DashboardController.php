@@ -81,9 +81,15 @@ class DashboardController extends BaseController
             ->groupBy('d')
             ->findAll();
 
-        $recentBookings = $bookingModel->withRelations()->orderBy('created_at', 'DESC')->findAll(8);
-        $popularEvents = $eventModel->withRelations()
-            ->orderBy('event_date', 'ASC')->findAll(5);
+        $recentQuery = $bookingModel->withRelations();
+        $upcomingQuery = $eventModel->withRelations();
+        if ($isOrganizer) {
+            // Organizers only see bookings and events of their own events.
+            $recentQuery->where('events.organizer_id', $organizerId);
+            $upcomingQuery->where('events.organizer_id', $organizerId);
+        }
+        $recentBookings = $recentQuery->orderBy('bookings.created_at', 'DESC')->findAll(8);
+        $popularEvents = $upcomingQuery->orderBy('event_date', 'ASC')->findAll(5);
 
         return view('admin/dashboard', [
             'stats'           => $stats,
