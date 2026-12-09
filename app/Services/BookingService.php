@@ -45,11 +45,10 @@ class BookingService
             }
 
             // Lock the row to prevent overselling.
-            $locked = $this->tickets->builder()
-                ->where('id', $ticket['id'])
-                ->setLock(true)
-                ->get()
-                ->getRowArray();
+            $locked = $db->query(
+                'SELECT * FROM ticket_categories WHERE id = ? FOR UPDATE',
+                [$ticket['id']]
+            )->getRowArray();
 
             $available = $locked['quota'] - $locked['reserved_qty'] - $locked['sold_qty'];
             if ($available < $qty) {
