@@ -33,7 +33,8 @@ class BookingService
 
         try {
             $ticket = $this->tickets->find((int) $data['ticket_category_id']);
-            if (!$ticket || $ticket['status'] !== 'active') {
+            // The ticket category must be active and belong to the event being booked.
+            if (!$ticket || $ticket['status'] !== 'active' || (int) $ticket['event_id'] !== (int) $data['event_id']) {
                 $db->transRollback();
                 return [false, 'Kategori tiket tidak tersedia.'];
             }
