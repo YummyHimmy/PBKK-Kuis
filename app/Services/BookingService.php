@@ -86,6 +86,8 @@ class BookingService
                 'booking_code' => $code,
                 'user_id'      => $data['user_id'],
                 'event_id'     => $data['event_id'],
+                'attendee_name'  => $data['attendee_name'],
+                'attendee_email' => $data['attendee_email'],
                 'booking_date' => date('Y-m-d H:i:s'),
                 'subtotal'     => $subtotal,
                 'admin_fee'    => $adminFee,

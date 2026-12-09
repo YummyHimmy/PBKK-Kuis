@@ -10,6 +10,10 @@
       ['Pengguna', $stats['users'], 'people', 'primary'],
       ['Check-in', $stats['check_ins'], 'qr-code-scan', 'success'],
     ];
+    if ($isOrganizer) {
+        // Organizers have no access to user data.
+        $cards = array_values(array_filter($cards, fn ($c) => $c[0] !== 'Pengguna'));
+    }
     foreach ($cards as $c): ?>
     <div class="col-6 col-md-4 col-lg-2">
       <div class="card stat-card shadow-sm h-100"><div class="card-body">
@@ -64,13 +68,16 @@
 </div>
 
 <script>
-const sales = <?= json_encode(array_values(array_map(fn($s)=>[(int)$s['d'], (int)$s['total']], $sales))) ?>;
+// Chart.js is loaded at the bottom of the layout, so draw once the page has loaded.
+document.addEventListener('DOMContentLoaded', function () {
+const sales = <?= json_encode(array_values(array_map(fn($s)=>[date('d M', strtotime($s['d'])), (int)$s['total']], $sales))) ?>;
 const labels = sales.map(s=>s[0]);
 const data = sales.map(s=>s[1]);
 new Chart(document.getElementById('salesChart'), {
   type:'line',
   data:{labels:labels,datasets:[{label:'Pendapatan (Rp)',data:data,borderColor:'#2563EB',backgroundColor:'rgba(37,99,235,.1)',fill:true,tension:.3}]},
   options:{plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}
+});
 });
 </script>
 <?= $this->endSection() ?>

@@ -12,6 +12,7 @@ class BookingModel extends Model
     protected $allowedFields = [
         'booking_code', 'user_id', 'event_id', 'booking_date', 'subtotal',
         'admin_fee', 'discount', 'total_amount', 'status', 'expired_at',
+        'attendee_name', 'attendee_email',
     ];
 
     public function withRelations()

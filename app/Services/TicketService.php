@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\BookingItemModel;
+use App\Models\BookingModel;
 use App\Models\ETicketModel;
 use App\Models\TicketCategoryModel;
 
@@ -28,14 +29,19 @@ class TicketService
         $db = \Config\Database::connect();
         $db->transBegin();
         try {
+            // Attendee as entered on the booking form; older bookings fall back to the customer.
+            $booking  = (new BookingModel())->withRelations()->where('bookings.id', $bookingId)->first();
+            $attendee = [
+                'name'  => $booking['attendee_name'] ?: ($booking['customer_name'] ?? 'Peserta'),
+                'email' => $booking['attendee_email'] ?: ($booking['customer_email'] ?? null),
+            ];
+
             $items = $this->items->where('booking_id', $bookingId)->findAll();
             foreach ($items as $item) {
                 $exists = $this->tickets->where('booking_item_id', $item['id'])->first();
                 if ($exists) {
                     continue;
                 }
-
-                $attendee = session()->get('last_attendee') ?? ['name' => 'Peserta', 'email' => null];
 
                 for ($i = 0; $i < $item['quantity']; $i++) {
                     $this->tickets->insert([

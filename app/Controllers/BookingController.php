@@ -48,12 +48,6 @@ class BookingController extends BaseController
             return redirect()->back()->withInput()->with('error', $result);
         }
 
-        // Store attendee info for e-ticket issuance.
-        session()->set('last_attendee', [
-            'name'  => $this->request->getPost('attendee_name'),
-            'email' => $this->request->getPost('attendee_email'),
-        ]);
-
         return redirect()->to('/customer/bookings/' . $result['booking_code'])
             ->with('success', 'Booking berhasil dibuat. Selesaikan pembayaran dalam 15 menit.');
     }
