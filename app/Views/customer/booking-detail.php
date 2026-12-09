@@ -51,6 +51,16 @@
               <p class="small text-muted mb-2">Metode: <?= esc(ucfirst(str_replace('_',' ',$payment['payment_method']))) ?></p>
             <?php endif; ?>
             <p class="small text-danger mb-3"><i class="bi bi-clock me-1"></i> Bayar sebelum <?= date('H:i', strtotime($booking['expired_at'])) ?></p>
+            <?php if ($midtrans->isEnabled()): ?>
+            <form action="/customer/bookings/<?= esc($booking['booking_code']) ?>/pay" method="post">
+              <?= csrf_field() ?>
+              <p class="small text-muted mb-3">Pilih metode pembayaran (Virtual Account, QRIS, e-wallet, dan lainnya) di jendela Midtrans.</p>
+              <button class="btn btn-primary w-100 py-2">Bayar Sekarang</button>
+            </form>
+            <?php if ($payment && $payment['payment_status']==='pending'): ?>
+              <a href="/customer/bookings/<?= esc($booking['booking_code']) ?>/payment-status" class="btn btn-outline-primary w-100 py-2 mt-2">Saya sudah bayar, cek status</a>
+            <?php endif; ?>
+            <?php else: ?>
             <form action="/customer/bookings/<?= esc($booking['booking_code']) ?>/pay" method="post">
               <?= csrf_field() ?>
               <div class="mb-3">
@@ -64,6 +74,7 @@
               </div>
               <button class="btn btn-primary w-100 py-2">Bayar Sekarang (Sandbox)</button>
             </form>
+            <?php endif; ?>
           <?php elseif ($booking['status']==='paid'): ?>
             <div class="alert alert-success rounded-3"><i class="bi bi-check-circle me-1"></i> Pembayaran berhasil.</div>
             <a href="/customer/tickets" class="btn btn-primary w-100 py-2">Lihat E-Ticket</a>
@@ -75,4 +86,15 @@
     </div>
   </div>
 </div>
+<?php if ($snapToken && $midtrans->isEnabled()): ?>
+<script src="<?= esc($midtrans->snapJsUrl()) ?>" data-client-key="<?= esc($midtrans->clientKey()) ?>"></script>
+<script>
+// Open the Midtrans payment popup, then let the server confirm the result with Midtrans.
+(function () {
+  var statusUrl = '/customer/bookings/<?= esc($booking['booking_code'], 'js') ?>/payment-status';
+  var check = function () { window.location.href = statusUrl; };
+  window.snap.pay(<?= json_encode($snapToken) ?>, { onSuccess: check, onPending: check, onError: check, onClose: check });
+})();
+</script>
+<?php endif; ?>
 <?= $this->endSection() ?>

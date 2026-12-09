@@ -76,6 +76,8 @@ class BookingController extends BaseController
             'booking' => $booking,
             'items'   => $items,
             'payment' => $payment,
+            'midtrans' => new \App\Services\MidtransService(),
+            'snapToken' => session()->getFlashdata('snap_token'),
         ]);
     }
 

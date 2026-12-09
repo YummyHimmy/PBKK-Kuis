@@ -49,6 +49,53 @@ class PaymentService
     }
 
     /**
+     * Apply a transaction status returned by the Midtrans Status API to one of our payments.
+     * Returns [bool paid, string message].
+     */
+    public function applyGatewayStatus(array $payment, array $status, bool $signatureValid): array
+    {
+        if (($status['status_code'] ?? '') === '404') {
+            return [false, 'Pembayaran belum dibuat di Midtrans. Klik Bayar Sekarang lalu pilih metode pembayaran.'];
+        }
+
+        // Keep every gateway result for audit (PRD 11.5).
+        (new PaymentLogModel())->insert([
+            'payment_id'       => $payment['id'],
+            'gateway_event_id' => $status['transaction_id'] ?? null,
+            'payload'          => json_encode($status),
+            'signature_valid'  => $signatureValid ? 1 : 0,
+            'processed_at'     => date('Y-m-d H:i:s'),
+        ]);
+
+        // The reference and the amount must match our own records.
+        if (($status['order_id'] ?? '') !== $payment['payment_reference']) {
+            return [false, 'Referensi transaksi tidak cocok.'];
+        }
+        if ((int) round((float) ($status['gross_amount'] ?? 0)) !== (int) $payment['amount']) {
+            log_message('error', 'Midtrans amount mismatch for ' . $payment['payment_reference']);
+            return [false, 'Nominal pembayaran tidak cocok.'];
+        }
+
+        $newStatus = MidtransService::mapStatus($status);
+        if ($newStatus === 'paid') {
+            if (!empty($status['payment_type']) && $payment['payment_status'] !== 'paid') {
+                $this->payments->update($payment['id'], ['payment_method' => $status['payment_type']]);
+            }
+            return $this->markPaid((int) $payment['id'], $signatureValid);
+        }
+        if (($newStatus === 'failed' || $newStatus === 'expired') && $payment['payment_status'] === 'pending') {
+            $this->payments->update($payment['id'], ['payment_status' => $newStatus]);
+        }
+
+        return match ($newStatus) {
+            'pending' => [false, 'Pembayaran belum diterima. Selesaikan pembayaran, lalu cek status lagi.'],
+            'expired' => [false, 'Waktu pembayaran di Midtrans telah habis.'],
+            'failed'  => [false, 'Pembayaran gagal atau dibatalkan. Silakan coba bayar lagi.'],
+            default   => [false, 'Status pembayaran belum dikenali.'],
+        };
+    }
+
+    /**
      * Mark a payment as paid and finalize the booking (simulated success).
      */
     public function markPaid(int $paymentId, bool $signatureValid = true): array
