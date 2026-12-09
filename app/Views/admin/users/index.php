@@ -69,6 +69,7 @@ function editUser(u){
   bootstrap.Modal.getOrCreateInstance(document.getElementById('userModal')).show();
 }
 document.querySelector('[data-bs-target="#userModal"]').addEventListener('click', ()=>{
+  document.getElementById('userForm').reset(); // clear values left from a previous edit
   document.getElementById('userForm').action='/admin/users';
   document.getElementById('userTitle').textContent='Tambah Pengguna';
   document.getElementById('user_id').value='';

@@ -78,6 +78,7 @@
           <?php elseif ($booking['status']==='paid'): ?>
             <div class="alert alert-success rounded-3"><i class="bi bi-check-circle me-1"></i> Pembayaran berhasil.</div>
             <a href="/customer/tickets" class="btn btn-primary w-100 py-2">Lihat E-Ticket</a>
+            <a href="/customer/bookings/<?= esc($booking['booking_code']) ?>/receipt" class="btn btn-outline-primary w-100 py-2 mt-2"><i class="bi bi-receipt me-1"></i> Unduh Bukti Transaksi</a>
           <?php else: ?>
             <div class="alert alert-secondary rounded-3 mb-0">Status: <?= strtoupper($booking['status']) ?></div>
           <?php endif; ?>

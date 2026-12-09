@@ -28,6 +28,7 @@ $routes->group('customer', ['filter' => 'auth'], static function ($routes) {
     $routes->get('bookings/(:segment)', 'BookingController::show/$1');
     $routes->post('bookings/(:segment)/pay', 'PaymentController::pay/$1');
     $routes->get('bookings/(:segment)/payment-status', 'PaymentController::checkStatus/$1');
+    $routes->get('bookings/(:segment)/receipt', 'BookingController::receipt/$1');
     $routes->get('tickets', 'ETicketController::index');
     $routes->get('tickets/(:segment)/pdf', 'ETicketController::pdf/$1');
     $routes->get('profile', 'AuthController::profile');

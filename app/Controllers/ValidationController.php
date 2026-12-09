@@ -56,9 +56,11 @@ class ValidationController extends BaseController
         $db = \Config\Database::connect();
         $db->transBegin();
         try {
+            // Officers may type the ticket code printed on the e-ticket (e.g. TKT-1A2B3C4D) when a QR cannot be read.
+            $isTicketCode = (bool) preg_match('/^TKT-[0-9A-F]{8}$/i', $token);
             $sql = (new ETicketModel())->withRelations()
                 ->select('ticket_categories.event_id, events.organizer_id')
-                ->where('e_tickets.qr_token', $token)
+                ->where($isTicketCode ? 'e_tickets.ticket_code' : 'e_tickets.qr_token', $isTicketCode ? strtoupper($token) : $token)
                 ->builder()
                 ->getCompiledSelect();
             $ticket = $db->query($sql . ' FOR UPDATE')->getRowArray();

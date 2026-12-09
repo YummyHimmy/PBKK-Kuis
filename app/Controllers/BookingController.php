@@ -52,6 +52,37 @@ class BookingController extends BaseController
             ->with('success', 'Booking berhasil dibuat. Selesaikan pembayaran dalam 15 menit.');
     }
 
+    /**
+     * Proof of transaction (PDF) for a paid booking (FR-044).
+     */
+    public function receipt(string $code)
+    {
+        $booking = (new BookingModel())->withRelations()->where('booking_code', $code)->first();
+        if (!$booking || (int) $booking['user_id'] !== (int) session()->get('user_id') || $booking['status'] !== 'paid') {
+            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+        }
+
+        $items = (new BookingItemModel())
+            ->select('booking_items.*, ticket_categories.ticket_name')
+            ->join('ticket_categories', 'ticket_categories.id = booking_items.ticket_category_id')
+            ->where('booking_items.booking_id', $booking['id'])
+            ->findAll();
+        $payment = (new PaymentModel())
+            ->where('booking_id', $booking['id'])
+            ->where('payment_status', 'paid')
+            ->orderBy('id', 'DESC')
+            ->first();
+
+        $options = new \Dompdf\Options();
+        $options->set('isRemoteEnabled', false);
+        $dompdf = new \Dompdf\Dompdf($options);
+        $dompdf->loadHtml(view('customer/receipt-pdf', ['booking' => $booking, 'items' => $items, 'payment' => $payment]));
+        $dompdf->setPaper('A4', 'portrait');
+        $dompdf->render();
+        $dompdf->stream('bukti-transaksi-' . $code . '.pdf', ['Attachment' => true]);
+        exit;
+    }
+
     public function show(string $code): string
     {
         $model = new BookingModel();
