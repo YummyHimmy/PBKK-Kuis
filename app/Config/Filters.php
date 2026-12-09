@@ -75,7 +75,9 @@ class Filters extends BaseFilters
     public array $globals = [
         'before' => [
             // 'honeypot',
-            // 'csrf',
+            // CSRF protection for every form (NFR-004). The payment webhook is
+            // called by Midtrans, not by a browser, so it is excluded.
+            'csrf' => ['except' => ['webhooks/*']],
             // 'invalidchars',
         ],
         'after' => [
