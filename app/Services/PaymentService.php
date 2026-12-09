@@ -96,6 +96,9 @@ class PaymentService
         $ticketService = new TicketService();
         $ticketService->issueForBooking((int) $booking['id']);
 
+        // Email the e-tickets (FR-050). A failed email never undoes the payment.
+        (new ETicketMailService())->sendForBooking((int) $booking['id']);
+
         (new ActivityLogModel())->insert([
             'user_id'     => $booking['user_id'],
             'activity'    => 'payment_paid',
