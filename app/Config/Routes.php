@@ -15,6 +15,10 @@ $routes->post('auth/login', 'AuthController::processLogin');
 $routes->get('register', 'AuthController::register');
 $routes->post('auth/register', 'AuthController::processRegister');
 $routes->post('logout', 'AuthController::logout');
+$routes->get('forgot-password', 'AuthController::forgotPassword');
+$routes->post('auth/forgot-password', 'AuthController::processForgotPassword');
+$routes->get('reset-password/(:segment)', 'AuthController::resetPassword/$1');
+$routes->post('auth/reset-password', 'AuthController::processResetPassword');
 
 // Customer (authenticated)
 $routes->group('customer', ['filter' => 'auth'], static function ($routes) {

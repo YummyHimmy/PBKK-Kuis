@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Models\UserModel;
+use App\Models\PasswordResetModel;
 use App\Models\RoleModel;
 use App\Models\ActivityLogModel;
 
@@ -121,6 +122,97 @@ class AuthController extends BaseController
         $this->logActivity('change_password', 'User changed password');
 
         return redirect()->to('/customer/profile')->with('success', 'Password berhasil diubah.');
+    }
+
+    public function forgotPassword()
+    {
+        if (session()->get('user_id')) {
+            return redirect()->to($this->homeFor(session()->get('role_name')));
+        }
+        return view('auth/forgot_password');
+    }
+
+    public function processForgotPassword()
+    {
+        if (!$this->validate(['email' => 'required|valid_email'])) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        }
+
+        $user = (new UserModel())->findByEmail($this->request->getPost('email'));
+        if ($user && $user['status'] === 'active') {
+            $token  = bin2hex(random_bytes(32));
+            $resets = new PasswordResetModel();
+            // Only the newest link stays valid.
+            $resets->where('user_id', $user['id'])->delete();
+            $resets->insert([
+                'user_id'    => $user['id'],
+                'token_hash' => hash('sha256', $token),
+                'expires_at' => date('Y-m-d H:i:s', time() + 60 * 60),
+                'created_at' => date('Y-m-d H:i:s'),
+            ]);
+            $this->sendResetEmail($user, site_url('reset-password/' . $token));
+        }
+
+        // Same answer whether or not the email exists, so accounts cannot be probed.
+        return redirect()->to('/login')->with('success', 'Jika email terdaftar, link untuk mengatur ulang password telah dikirim. Link berlaku 60 menit.');
+    }
+
+    public function resetPassword(string $token)
+    {
+        if (!(new PasswordResetModel())->findValid($token)) {
+            return redirect()->to('/forgot-password')->with('error', 'Link reset password tidak valid atau sudah kedaluwarsa.');
+        }
+        return view('auth/reset_password', ['token' => $token]);
+    }
+
+    public function processResetPassword()
+    {
+        $token  = (string) $this->request->getPost('token');
+        $resets = new PasswordResetModel();
+        $reset  = $resets->findValid($token);
+        if (!$reset) {
+            return redirect()->to('/forgot-password')->with('error', 'Link reset password tidak valid atau sudah kedaluwarsa.');
+        }
+
+        $rules = [
+            'password'         => 'required|min_length[6]',
+            'password_confirm' => 'required|matches[password]',
+        ];
+        if (!$this->validate($rules)) {
+            return redirect()->back()->with('errors', $this->validator->getErrors());
+        }
+
+        (new UserModel())->update($reset['user_id'], ['password' => $this->request->getPost('password')]);
+        // A link can only be used once.
+        $resets->where('user_id', $reset['user_id'])->delete();
+
+        return redirect()->to('/login')->with('success', 'Password berhasil diatur ulang. Silakan masuk dengan password baru.');
+    }
+
+    private function sendResetEmail(array $user, string $link): void
+    {
+        if (ENVIRONMENT === 'development') {
+            // Lets the feature be tested without a mail server.
+            log_message('info', 'Password reset link for {email}: {link}', ['email' => $user['email'], 'link' => $link]);
+        }
+
+        try {
+            $email = service('email');
+            $email->setTo($user['email']);
+            $email->setSubject('Atur ulang password TIKETIN');
+            $email->setMessage(
+                "Halo {$user['name']},\n\n"
+                . "Kami menerima permintaan untuk mengatur ulang password akun TIKETIN Anda.\n"
+                . "Buka link berikut untuk membuat password baru (berlaku 60 menit):\n\n"
+                . $link . "\n\n"
+                . "Abaikan email ini jika Anda tidak meminta reset password."
+            );
+            if (!$email->send(false)) {
+                log_message('error', 'Password reset email could not be sent to ' . $user['email']);
+            }
+        } catch (\Throwable $e) {
+            log_message('error', 'Password reset email failed: ' . $e->getMessage());
+        }
     }
 
     /**

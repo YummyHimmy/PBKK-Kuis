@@ -18,7 +18,10 @@
             <input type="email" name="email" value="<?= esc(old('email')) ?>" class="form-control" placeholder="nama@email.com" required>
           </div>
           <div class="mb-4">
-            <label class="form-label small fw-semibold">Password</label>
+            <div class="d-flex justify-content-between">
+              <label class="form-label small fw-semibold">Password</label>
+              <a href="/forgot-password" class="small text-decoration-none" style="color: var(--primary);">Lupa password?</a>
+            </div>
             <input type="password" name="password" class="form-control" placeholder="Masukkan password" required>
           </div>
           <button class="btn btn-primary w-100 py-2">Masuk</button>

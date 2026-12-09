@@ -59,5 +59,32 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+// Eye icon to show/hide every password field.
+var pwToggleStyle = document.createElement('style');
+pwToggleStyle.textContent = '.pw-toggle{color:#6c757d;border-radius:8px;transition:color .15s,background-color .15s;}'
+  + '.pw-toggle:hover,.pw-toggle:focus-visible{color:#212529;background-color:rgba(15,23,42,.07);}';
+document.head.appendChild(pwToggleStyle);
+document.querySelectorAll('input[type="password"]').forEach(function (input) {
+  var btn = document.createElement('button');
+  btn.type = 'button';
+  // Icon sits inside the field: no border or background of its own.
+  btn.className = 'btn btn-link pw-toggle position-absolute top-50 end-0 translate-middle-y border-0 shadow-none px-2 py-1 me-2';
+  btn.title = 'Tampilkan password';
+  btn.innerHTML = '<i class="bi bi-eye"></i>';
+  btn.addEventListener('click', function () {
+    var show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    btn.title = show ? 'Sembunyikan password' : 'Tampilkan password';
+    btn.innerHTML = show ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
+  });
+  var wrap = document.createElement('div');
+  wrap.className = 'position-relative';
+  input.parentNode.insertBefore(wrap, input);
+  wrap.appendChild(input);
+  wrap.appendChild(btn);
+  input.style.paddingRight = '2.75rem'; // keep text clear of the icon
+});
+</script>
 </body>
 </html>
