@@ -44,11 +44,11 @@ class ValidationController extends BaseController
         $db = \Config\Database::connect();
         $db->transBegin();
         try {
-            $ticket = (new ETicketModel())->withRelations()
+            $sql = (new ETicketModel())->withRelations()
                 ->where('e_tickets.qr_token', $token)
-                ->setLock(true)
-                ->get()
-                ->getRowArray();
+                ->builder()
+                ->getCompiledSelect();
+            $ticket = $db->query($sql . ' FOR UPDATE')->getRowArray();
 
             if (!$ticket) {
                 $db->transRollback();

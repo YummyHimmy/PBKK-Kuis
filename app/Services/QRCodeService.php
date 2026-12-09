@@ -4,6 +4,10 @@ namespace App\Services;
 
 use chillerlan\QRCode\QRCode;
 use chillerlan\QRCode\QROptions;
+use chillerlan\QRCode\Common\EccLevel;
+use chillerlan\QRCode\Common\Version;
+use chillerlan\QRCode\Output\QRGdImagePNG;
+use chillerlan\QRCode\Output\QRMarkupSVG;
 
 class QRCodeService
 {
@@ -13,11 +17,11 @@ class QRCodeService
     public function svg(string $token): string
     {
         $options = new QROptions([
-            'version'      => QRCode::VERSION_AUTO,
-            'outputType'   => QRCode::OUTPUT_MARKUP_SVG,
-            'eccLevel'     => QRCode::ECC_L,
-            'scale'        => 5,
-            'imageBase64'  => false,
+            'version'         => Version::AUTO,
+            'outputInterface' => QRMarkupSVG::class,
+            'eccLevel'        => EccLevel::L,
+            'scale'           => 5,
+            'outputBase64'    => false,
         ]);
         return (new QRCode($options))->render($token);
     }
@@ -28,10 +32,11 @@ class QRCodeService
     public function dataUri(string $token): string
     {
         $options = new QROptions([
-            'version'    => QRCode::VERSION_AUTO,
-            'outputType' => QRCode::OUTPUT_IMAGE_DATA_URI,
-            'eccLevel'   => QRCode::ECC_L,
-            'scale'      => 6,
+            'version'         => Version::AUTO,
+            'outputInterface' => QRGdImagePNG::class,
+            'eccLevel'        => EccLevel::L,
+            'scale'           => 6,
+            'outputBase64'    => true,
         ]);
         return (new QRCode($options))->render($token);
     }
