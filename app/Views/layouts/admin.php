@@ -28,18 +28,25 @@
   <div class="sidebar">
     <div class="brand"><i class="bi bi-ticket-perforated-fill"></i> TIKETIN</div>
     <?php $role = session()->get('role_name'); $cur = uri_string(); ?>
-    <a href="/admin/dashboard" class="<?= $cur==='admin/dashboard'?'active':'' ?>"><i class="bi bi-speedometer2"></i> Dashboard</a>
+    <?php $isOfficer = $role === 'officer'; // officers only have access to QR validation ?>
+    <?php if (!$isOfficer): ?>
+      <a href="/admin/dashboard" class="<?= $cur==='admin/dashboard'?'active':'' ?>"><i class="bi bi-speedometer2"></i> Dashboard</a>
+    <?php endif; ?>
     <?php if ($role==='admin'): ?>
       <a href="/admin/users" class="<?= str_starts_with($cur,'admin/users')?'active':'' ?>"><i class="bi bi-people"></i> Pengguna</a>
     <?php endif; ?>
-    <a href="/admin/events" class="<?= str_starts_with($cur,'admin/events')?'active':'' ?>"><i class="bi bi-calendar-event"></i> Acara</a>
-    <a href="/admin/bookings" class="<?= str_starts_with($cur,'admin/bookings')?'active':'' ?>"><i class="bi bi-receipt"></i> Booking</a>
-    <a href="/admin/payments" class="<?= str_starts_with($cur,'admin/payments')?'active':'' ?>"><i class="bi bi-credit-card"></i> Pembayaran</a>
+    <?php if (!$isOfficer): ?>
+      <a href="/admin/events" class="<?= str_starts_with($cur,'admin/events')?'active':'' ?>"><i class="bi bi-calendar-event"></i> Acara</a>
+      <a href="/admin/bookings" class="<?= str_starts_with($cur,'admin/bookings')?'active':'' ?>"><i class="bi bi-receipt"></i> Booking</a>
+      <a href="/admin/payments" class="<?= str_starts_with($cur,'admin/payments')?'active':'' ?>"><i class="bi bi-credit-card"></i> Pembayaran</a>
+    <?php endif; ?>
     <a href="/officer/validation" class="<?= str_starts_with($cur,'officer')?'active':'' ?>"><i class="bi bi-qr-code-scan"></i> Validasi QR</a>
-    <a href="/admin/reports" class="<?= str_starts_with($cur,'admin/reports')?'active':'' ?>"><i class="bi bi-bar-chart"></i> Laporan</a>
+    <?php if (!$isOfficer): ?>
+      <a href="/admin/reports" class="<?= str_starts_with($cur,'admin/reports')?'active':'' ?>"><i class="bi bi-bar-chart"></i> Laporan</a>
+    <?php endif; ?>
     <hr class="bg-secondary mx-3">
-    <a href="/"><i class="bi bi-box-arrow-up-right"></i> Lihat Situs</a>
-    <a href="/customer/dashboard"><i class="bi bi-person"></i> Akun Saya</a>
+    <a href="/" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Lihat Situs</a>
+    <a href="/customer/profile" target="_blank" rel="noopener"><i class="bi bi-person"></i> Akun Saya</a>
   </div>
   <div class="main flex-grow-1">
     <div class="d-flex justify-content-between align-items-center mb-4">
