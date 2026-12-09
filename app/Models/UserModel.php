@@ -11,26 +11,21 @@ class UserModel extends Model
     protected $useTimestamps = true;
     protected $allowedFields = ['role_id', 'name', 'email', 'password', 'phone', 'status'];
 
+    // Model callbacks: hash the password before every insert and update.
+    protected $beforeInsert = ['hashPassword'];
+    protected $beforeUpdate = ['hashPassword'];
+
     protected function hashPassword(array $data): array
     {
-        if (isset($data['password'])) {
-            $data['password'] = password_hash($data['password'], PASSWORD_DEFAULT);
+        if (!isset($data['data']['password'])) {
+            return $data;
         }
-        return $data;
-    }
-
-    public function beforeInsert(array $data)
-    {
-        return $this->hashPassword($data);
-    }
-
-    public function beforeUpdate(array $data)
-    {
-        if (isset($data['data']['password']) && $data['data']['password'] !== '') {
-            $data['data']['password'] = password_hash($data['data']['password'], PASSWORD_DEFAULT);
-        } elseif (isset($data['data']['password']) && $data['data']['password'] === '') {
+        if ($data['data']['password'] === '') {
+            // Empty password on update means "keep the current one".
             unset($data['data']['password']);
+            return $data;
         }
+        $data['data']['password'] = password_hash($data['data']['password'], PASSWORD_DEFAULT);
         return $data;
     }
 
