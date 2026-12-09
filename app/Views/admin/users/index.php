@@ -54,7 +54,6 @@
 </div>
 
 <script>
-const userModal = new bootstrap.Modal('#userModal');
 function editUser(u){
   document.getElementById('user_id').value = u.id;
   document.getElementById('userForm').action = '/admin/users/'+u.id+'/update';
@@ -65,7 +64,9 @@ function editUser(u){
   document.getElementById('u_password').value = '';
   document.getElementById('u_password').required = false;
   document.getElementById('u_role').value = u.role_id;
-  userModal.show();
+  // Bootstrap's JS is loaded at the bottom of the layout, after this script,
+  // so the modal instance is created only when the button is clicked.
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('userModal')).show();
 }
 document.querySelector('[data-bs-target="#userModal"]').addEventListener('click', ()=>{
   document.getElementById('userForm').action='/admin/users';
