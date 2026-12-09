@@ -45,5 +45,13 @@ abstract class BaseController extends Controller
 
         // Preload any models, libraries, etc, here.
         // $this->session = service('session');
+
+        // Expire unpaid bookings past their payment deadline and release
+        // their reserved stock before handling any page (FR-034).
+        try {
+            (new \App\Services\BookingService())->cancelExpired();
+        } catch (\Throwable $e) {
+            log_message('error', 'cancelExpired failed: ' . $e->getMessage());
+        }
     }
 }

@@ -119,9 +119,23 @@ class BookingService
         foreach ($expired as $booking) {
             $db->transBegin();
             try {
+                // Re-check the booking under a row lock so two requests running
+                // at the same time never release the same stock twice.
+                $current = $db->query(
+                    'SELECT status FROM bookings WHERE id = ? FOR UPDATE',
+                    [$booking['id']]
+                )->getRowArray();
+                if (!$current || $current['status'] !== 'pending') {
+                    $db->transRollback();
+                    continue;
+                }
+
                 $items = $this->items->where('booking_id', $booking['id'])->findAll();
                 foreach ($items as $item) {
-                    $ticket = $this->tickets->find($item['ticket_category_id']);
+                    $ticket = $db->query(
+                        'SELECT * FROM ticket_categories WHERE id = ? FOR UPDATE',
+                        [$item['ticket_category_id']]
+                    )->getRowArray();
                     if ($ticket) {
                         $this->tickets->update($ticket['id'], [
                             'reserved_qty' => max(0, $ticket['reserved_qty'] - $item['quantity']),
@@ -133,6 +147,7 @@ class BookingService
                 $count++;
             } catch (\Throwable $e) {
                 $db->transRollback();
+                log_message('error', 'Cancel expired booking failed: ' . $e->getMessage());
             }
         }
         return $count;
