@@ -10,12 +10,13 @@ class RoleFilter implements FilterInterface
 {
     public function before(RequestInterface $request, $arguments = null)
     {
-        $session = session();
-        if (!$session->get('user_id')) {
-            return redirect()->to('/login')->with('error', 'Silakan login terlebih dahulu.');
+        $error = AuthFilter::checkSession();
+        if ($error !== null) {
+            return redirect()->to('/login')->with('error', $error);
         }
 
-        $role = $session->get('role_name');
+        // Role as currently stored in the database (refreshed by checkSession).
+        $role = session()->get('role_name');
 
         if (is_array($arguments)) {
             $allowed = $arguments;
