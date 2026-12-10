@@ -47,6 +47,11 @@ class EventController extends BaseController
 
     public function create()
     {
+        $posterError = $this->validatePoster();
+        if ($posterError !== null) {
+            return redirect()->to('/admin/events')->withInput()->with('error', $posterError);
+        }
+
         $slug = $this->makeSlug($this->request->getPost('event_name'));
         $poster = $this->uploadPoster();
 
@@ -89,6 +94,11 @@ class EventController extends BaseController
             throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
         }
         $this->authorizeEvent($event);
+
+        $posterError = $this->validatePoster();
+        if ($posterError !== null) {
+            return redirect()->to('/admin/events/' . $id . '/edit')->withInput()->with('error', $posterError);
+        }
 
         $data = [
             'category_id' => $this->request->getPost('category_id'),
@@ -143,6 +153,24 @@ class EventController extends BaseController
         return $slug;
     }
 
+    /**
+     * The poster is optional, but when sent it must be a real JPG/PNG/WEBP image of at most 2 MB,
+     * so no other kind of file (e.g. a .php script) can end up in the public uploads folder.
+     * Returns an error message, or null when the poster is acceptable or absent.
+     */
+    private function validatePoster(): ?string
+    {
+        $file = $this->request->getFile('poster');
+        if (!$file || $file->getError() === UPLOAD_ERR_NO_FILE) {
+            return null;
+        }
+
+        $valid = $this->validate([
+            'poster' => 'uploaded[poster]|is_image[poster]|mime_in[poster,image/jpeg,image/png,image/webp]|max_size[poster,2048]',
+        ]);
+        return $valid ? null : 'Poster harus berupa gambar JPG, PNG, atau WEBP dengan ukuran maksimal 2 MB.';
+    }
+
     private function uploadPoster(): ?string
     {
         $file = $this->request->getFile('poster');
@@ -151,7 +179,8 @@ class EventController extends BaseController
             if (!is_dir($dir)) {
                 mkdir($dir, 0755, true);
             }
-            $name = 'poster_' . bin2hex(random_bytes(8)) . '.' . $file->getExtension();
+            // Extension from the detected file type, not from the uploaded file name.
+            $name = 'poster_' . bin2hex(random_bytes(8)) . '.' . ($file->guessExtension() ?: 'jpg');
             $file->move($dir, $name);
             return 'uploads/posters/' . $name;
         }
